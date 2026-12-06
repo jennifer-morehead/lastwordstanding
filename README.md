@@ -1,21 +1,23 @@
-🧠 How to Play 1. Start the game and receive your first word. 2. Enter a valid English word that:
-• Starts with the last letter of the previous word
-• Follows the game’s word rules and the daily rule 3. Submit before time runs out. 4. Repeat until you can’t make a valid move.
+# Last Word Standing
 
-One invalid word, or running out of time, and the game is over.
+## 🧠 How to Play
 
-🏆 Scoring & Leaderboards
-• Your score increases with every valid word you chain.
-• When your run ends, your final score is submitted to the leaderboard.
-• Compare your best runs against other players and see who’s truly the Last Word Standing.
+1. Start a run to get your opening word.
+2. You have **7 seconds** to submit a valid English word that starts with the last letter of the previous word. For example, `FLAME` can lead to `EGG`.
+3. You can’t reuse any word already in the chain. On a post with a banned final letter, your word must end in a different letter. On an Animals post, any valid word can keep the chain going.
+4. After each valid guess, the computer takes a turn. The timer pauses while it thinks, then you get a fresh 7 seconds to answer.
 
-Leaderboards reset on a daily cycle, giving everyone a fresh chance to compete.
+If a guess is invalid, you can try again while the timer keeps running. The run ends when time runs out or the computer has no valid reply. If you choose to end a run early, its score won’t be saved.
 
-⚡ Why You’ll Like It
-• Easy to learn, hard to master
-• Short, high-intensity rounds
-• Strategic word choices matter
-• Perfect for quick play sessions
-• Competition without complicated rules
+## 🏆 Scoring & Leaderboards
 
-💡Inspired by the classic Japanese word game Shiritori
+- **Base points:** Earn 1 point for each word you successfully submit.
+- **Chain bonus:** Earn 1 extra point for a chain of 5–9 player words, or 2 extra points for 10 or more.
+- **Rare word bonus:** Earn 1 extra point when your submission is among the first two recorded uses of that word on the post.
+- **Animals theme bonus:** On themed posts, earn 2 extra points for your first accepted animal word, such as `TIGER`. Animal words follow the same chaining rules as other words.
+
+Each Reddit post has its own challenge and leaderboard. During a run, you can see your personal best for the post, or the top score if you’re playing for the first time and someone else has scored. The live score includes base, chain, and theme points. Rare word points are added at the end.
+
+You can play as often as you like, and the leaderboard keeps your best score for that post.
+
+💡 Inspired by the classic Japanese word game Shiritori.

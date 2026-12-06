@@ -2,6 +2,7 @@ import express from "express";
 import {
   AnalyticsEventRequest,
   AnalyticsSummaryResponse,
+  DailyRuleResponse,
   InitResponse,
   IncrementResponse,
   DecrementResponse,
@@ -17,6 +18,7 @@ import {
   redis,
 } from "@devvit/web/server";
 import { createPost } from "./core/post";
+import { ANIMAL_THEME, THEME_BONUS, findThemeWord } from "../shared/theme";
 import wordList from "../shared/wordlist.json";
 
 const app = express();
@@ -39,6 +41,7 @@ type PostMetadata = {
   postNumber: number;
   ruleLetter: string;
   createdAt: string;
+  theme?: typeof ANIMAL_THEME;
 };
 
 type AnalyticsTotals = {
@@ -132,6 +135,7 @@ function parsePostMetadata(
       postNumber,
       ruleLetter,
       createdAt: createdAt || new Date().toISOString(),
+      ...(parsed.theme === ANIMAL_THEME ? { theme: ANIMAL_THEME } : {}),
     };
   } catch {
     return null;
@@ -242,11 +246,6 @@ function getCycleRuleOrder(
   return order;
 }
 
-function ruleAllowsWord(word: string, ruleLetter: string): boolean {
-  const upper = word.toUpperCase();
-  return !upper.endsWith(ruleLetter.toUpperCase());
-}
-
 function getChainBonus(basePoints: number): number {
   if (basePoints >= 10) return 2;
   if (basePoints >= 5) return 1;
@@ -290,6 +289,7 @@ async function getNextRuleLetter(
 async function initializePostMetadata(
   postId: string,
   subredditName: string | null | undefined,
+  theme?: typeof ANIMAL_THEME,
 ): Promise<PostMetadata> {
   const postNumberRaw = await redis.incrBy(
     getPostNumberCounterKey(subredditName),
@@ -305,6 +305,7 @@ async function initializePostMetadata(
         : 1,
     ruleLetter,
     createdAt: new Date().toISOString(),
+    ...(theme ? { theme } : {}),
   };
 
   await redis.set(getPostMetadataKey(postId), JSON.stringify(metadata));
@@ -313,13 +314,6 @@ async function initializePostMetadata(
 }
 
 async function getOrCreatePostMetadata(postId: string): Promise<PostMetadata> {
-  return getOrCreatePostMetadataForSubreddit(postId, context.subredditName);
-}
-
-async function getOrCreatePostMetadataForSubreddit(
-  postId: string,
-  subredditName: string | null | undefined,
-): Promise<PostMetadata> {
   const existing = parsePostMetadata(
     await redis.get(getPostMetadataKey(postId)),
   );
@@ -327,18 +321,7 @@ async function getOrCreatePostMetadataForSubreddit(
     return existing;
   }
 
-  return initializePostMetadata(postId, subredditName);
-}
-
-async function getRuleLetterForPost(
-  postId: string,
-  subredditName: string | null | undefined,
-): Promise<string> {
-  const metadata = await getOrCreatePostMetadataForSubreddit(
-    postId,
-    subredditName,
-  );
-  return metadata.ruleLetter;
+  return initializePostMetadata(postId, context.subredditName);
 }
 
 router.get<
@@ -374,11 +357,18 @@ router.get<
       reddit.getCurrentUsername(),
     ]);
 
+    const player = username ?? "anonymous";
+    const best = await redis.zScore(getLeaderboardKey(postId), player).catch((error) => {
+      console.warn("Failed to load personal best:", error);
+      return null;
+    });
+
     res.json({
       type: "init",
       postId: postId,
       count: count ? parseInt(count) : 0,
-      username: username ?? "anonymous",
+      username: player,
+      ...(best == null ? {} : { personalBest: Number(best) }),
     });
   } catch (error) {
     console.error(`API Init Error for post ${postId}:`, error);
@@ -510,8 +500,11 @@ router.get("/api/daily-rule", async (_req, res): Promise<void> => {
   }
 
   try {
-    const letter = await getRuleLetterForPost(postId, context.subredditName);
-    res.status(200).json({ letter });
+    const metadata = await getOrCreatePostMetadata(postId);
+    const response: DailyRuleResponse = metadata.theme
+      ? { theme: metadata.theme }
+      : { letter: metadata.ruleLetter };
+    res.status(200).json(response);
   } catch (error) {
     console.error("Error in /api/daily-rule:", error);
     res.status(200).json({ letter: "S" });
@@ -563,7 +556,7 @@ router.post<
 router.post("/internal/on-app-install", async (_req, res): Promise<void> => {
   try {
     const post = await createPost();
-    const metadata = await getOrCreatePostMetadata(post.id);
+    const metadata = await initializePostMetadata(post.id, context.subredditName, ANIMAL_THEME);
 
     res.json({
       status: "success",
@@ -581,7 +574,7 @@ router.post("/internal/on-app-install", async (_req, res): Promise<void> => {
 router.post("/internal/menu/post-create", async (_req, res): Promise<void> => {
   try {
     const post = await createPost();
-    await getOrCreatePostMetadata(post.id);
+    await initializePostMetadata(post.id, context.subredditName, ANIMAL_THEME);
 
     res.json({
       navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
@@ -652,7 +645,7 @@ router.get("/api/leaderboard", async (req, res): Promise<void> => {
     const response: LeaderboardResponse = {
       postId,
       postNumber: metadata.postNumber,
-      ruleLetter: metadata.ruleLetter,
+      ...(metadata.theme ? { theme: metadata.theme } : { ruleLetter: metadata.ruleLetter }),
       entries,
     };
 
@@ -676,19 +669,16 @@ router.get("/api/start-word", async (_req, res): Promise<void> => {
     const username = (await reddit.getCurrentUsername()) ?? "anonymous";
     const key = getStartWordHistoryKey(postId, username);
 
-    const ruleLetter = await getRuleLetterForPost(
-      postId,
-      context.subredditName,
-    );
+    const metadata = await getOrCreatePostMetadata(postId);
 
     const raw = await redis.get(key);
     const used = raw ? (JSON.parse(raw) as string[]) : [];
     const usedSet = new Set(used);
 
     let startWord = "GAME";
-    const candidates = (START_WORDS.length > 0 ? START_WORDS : wordList).filter(
-      (word) => ruleAllowsWord(word, ruleLetter),
-    );
+    const candidates = metadata.theme
+      ? START_WORDS
+      : START_WORDS.filter((word) => !word.toUpperCase().endsWith(metadata.ruleLetter));
     const maxAttempts = Math.min(1000, candidates.length * 2);
 
     for (let i = 0; i < maxAttempts; i += 1) {
@@ -729,7 +719,7 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
   }
 
   try {
-    await getOrCreatePostMetadata(postId);
+    const { theme } = await getOrCreatePostMetadata(postId);
 
     const username = (await reddit.getCurrentUsername()) ?? "anonymous";
     const { playerWords, endingWord, submitDurationsMs } =
@@ -797,7 +787,8 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
     await redis.set(playersKey, JSON.stringify(players));
     await redis.set(wordsKey, JSON.stringify(words));
 
-    const totalPoints = basePoints + chainBonus + rareWordBonus;
+    const themeBonus = findThemeWord(theme, normalizedWords) ? THEME_BONUS : 0;
+    const totalPoints = basePoints + chainBonus + rareWordBonus + themeBonus;
     const normalizedEndingWord =
       endingWord.trim().toUpperCase() ||
       normalizedWords[normalizedWords.length - 1] ||
@@ -808,6 +799,7 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
         basePoints,
         chainBonus,
         rareWordBonus,
+        ...(theme ? { themeBonus } : {}),
         totalPoints,
       },
       endingWord: normalizedEndingWord,

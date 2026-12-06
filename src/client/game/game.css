@@ -1602,3 +1602,34 @@ body {
     min-width: 52px;
   }
 }
+
+.app-score-target {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.theme-progress,
+.theme-result {
+  color: #002b80;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.theme-progress {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #eaf0ff;
+}
+
+.theme-result {
+  margin-top: 8px;
+}
+
+#breakdown-theme-row[hidden],
+#theme-scoring[hidden] {
+  display: none;
+}
