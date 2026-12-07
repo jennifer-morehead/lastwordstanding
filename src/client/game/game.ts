@@ -12,8 +12,9 @@ import {
 import computerWordList from "../../shared/computer-wordlist.json";
 import {
   THEME_BONUS,
-  THEME_NAME,
-  findThemeWord,
+  formatThemeBonus,
+  THEMES,
+  getThemeWords,
 } from "../../shared/theme";
 import startWords from "../../shared/wordlist.json";
 import wordListData from "word-list-json/words.json";
@@ -63,14 +64,19 @@ function formatRuleText(letter: string): string {
 function updatePostChallenge() {
   const heading = document.getElementById("daily-rule-heading");
   const description = document.getElementById("daily-rule-text");
+  const bonus = document.getElementById("theme-bonus-copy");
   const scoring = document.getElementById("theme-scoring");
   const breakdown = document.getElementById("breakdown-theme-row");
 
   if (heading) heading.textContent = activeTheme ? "TODAY’S THEME" : "TODAY’S RULE";
   if (description) {
-    description.textContent = activeTheme
-      ? `${THEME_NAME} · +${THEME_BONUS} for your first animal word`
-      : formatRuleText(currentRuleLetter);
+    description.textContent = activeTheme ? THEMES[activeTheme].name : formatRuleText(currentRuleLetter);
+  }
+  if (bonus) {
+    bonus.hidden = !activeTheme;
+    bonus.textContent = activeTheme
+      ? formatThemeBonus(activeTheme)
+      : "";
   }
   if (scoring) scoring.hidden = !activeTheme;
   if (breakdown) breakdown.hidden = !activeTheme;
@@ -203,7 +209,6 @@ let gameSessionToken = 0;
 let isVirtualKeyboardMode = false;
 let virtualKeyboardButtons: HTMLButtonElement[] = [];
 let playerSubmittedWords: string[] = [];
-let foundThemeWord: string | undefined;
 let lastAcceptedWord = "";
 let playerTurnStartedAt: number | null = null;
 let playerSubmitDurationsMs: number[] = [];
@@ -306,12 +311,10 @@ function getChainBonus(basePoints: number): number {
   return 0;
 }
 
-function getLocalScoreBreakdown(
-  basePoints: number,
-  themeWord?: string,
-): ScoreBreakdown {
+function getLocalScoreBreakdown(playerWords: readonly string[]): ScoreBreakdown {
+  const basePoints = playerWords.length;
   const chainBonus = getChainBonus(basePoints);
-  const themeBonus = themeWord ? THEME_BONUS : 0;
+  const themeBonus = getThemeWords(activeTheme, playerWords).length * THEME_BONUS;
   return {
     basePoints,
     chainBonus,
@@ -341,23 +344,37 @@ function updateEndingWordDisplay(word: string) {
     endingWordEl.textContent = word;
   }
 }
-function renderThemeWord(word?: string) {
+function renderThemeProgress(word?: string) {
   const progress = document.getElementById("theme-progress");
+  if (!progress) return;
+
+  progress.hidden = !activeTheme;
+  if (!activeTheme) return;
+
+  const [match] = getThemeWords(activeTheme, word ? [word] : []);
+  progress.textContent = match
+    ? `${match} earned +${THEME_BONUS} theme points`
+    : `+${THEME_BONUS} points per ${THEMES[activeTheme].wordLabel}`;
+}
+
+function renderThemeResults(words: readonly string[]) {
   const result = document.getElementById("theme-result");
-  if (progress) {
-    progress.hidden = !activeTheme;
-    progress.textContent = word
-      ? `${word} earned +${THEME_BONUS} theme points`
-      : `${THEME_NAME} · +${THEME_BONUS} for your first animal word`;
-  }
-  if (result) {
-    result.hidden = !word;
-    result.textContent = word ? `Theme word: ${word}` : "";
-  }
+  const label = document.getElementById("theme-result-label");
+  const values = document.getElementById("theme-result-words");
+  if (!result || !label || !values) return;
+
+  const matches = getThemeWords(activeTheme, words);
+  const preview = matches.slice(0, 3);
+  const remaining = matches.length - preview.length;
+
+  result.hidden = matches.length === 0;
+  label.textContent = matches.length === 1 ? "Theme word:" : "Theme words:";
+  values.textContent = preview.join(", ") + (remaining > 0 ? ` +${remaining} more` : "");
 }
 
 function resetGameOverFeedback() {
-  updateScoreBreakdownDisplay(getLocalScoreBreakdown(0));
+  updateScoreBreakdownDisplay(getLocalScoreBreakdown([]));
+  renderThemeResults([]);
   updateEndingWordDisplay("-");
 }
 
@@ -391,7 +408,7 @@ async function finalizeRunScore(
   playerWords: string[],
   endingWord: string,
 ) {
-  let breakdown = getLocalScoreBreakdown(playerWords.length, findThemeWord(activeTheme, playerWords));
+  let breakdown = getLocalScoreBreakdown(playerWords);
   let resolvedEndingWord = endingWord;
 
   try {
@@ -846,7 +863,7 @@ function endGame() {
     playerSubmittedWords[playerSubmittedWords.length - 1] ||
     "N/A"
   ).toUpperCase();
-  const optimisticBreakdown = getLocalScoreBreakdown(basePoints, foundThemeWord);
+  const optimisticBreakdown = getLocalScoreBreakdown(playerSubmittedWords);
   lastCompletedScore = optimisticBreakdown.totalPoints;
   lastCompletedRunToken = sessionToken;
 
@@ -863,6 +880,7 @@ function endGame() {
 
   updateEndingWordDisplay(endingWord);
   updateScoreBreakdownDisplay(optimisticBreakdown);
+  renderThemeResults(playerSubmittedWords);
 
   // Ensure points shown on game over
   updatePointsDisplay(optimisticBreakdown.totalPoints);
@@ -914,10 +932,7 @@ async function submitWord() {
   // During computer turn, this is the required start letter.
   lastWordLastLetter = requiredComputerStart;
 
-  if (!foundThemeWord) {
-    foundThemeWord = findThemeWord(activeTheme, [upperWord]);
-    if (foundThemeWord) renderThemeWord(foundThemeWord);
-  }
+  renderThemeProgress(upperWord);
   updatePointsDisplay();
 
   // Add to chain display
@@ -973,7 +988,7 @@ async function submitWord() {
  * Update points display across all screens
  */
 function updatePointsDisplay(
-  points = getLocalScoreBreakdown(playerSubmittedWords.length, foundThemeWord).totalPoints,
+  points = getLocalScoreBreakdown(playerSubmittedWords).totalPoints,
 ) {
   const pointsElements = document.querySelectorAll(
     "#shared-points, #player-points, #gameplay-points, #gameover-points",
@@ -1119,8 +1134,7 @@ async function startGame() {
   usedWords = new Set();
   lastWordLastLetter = "";
   playerSubmittedWords = [];
-  foundThemeWord = undefined;
-  renderThemeWord();
+  renderThemeProgress();
   lastAcceptedWord = "";
   playerTurnStartedAt = null;
   playerSubmitDurationsMs = [];

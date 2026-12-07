@@ -1,6 +1,6 @@
-import type { ANIMAL_THEME } from "../theme";
+import type { ThemeId } from "../theme";
 
-export type DailyRuleResponse = { letter?: string; theme?: typeof ANIMAL_THEME };
+export type DailyRuleResponse = { letter?: string; theme?: ThemeId };
 
 export type InitResponse = {
   type: "init";
@@ -19,7 +19,7 @@ export type LeaderboardResponse = {
   postId: string;
   postNumber?: number;
   ruleLetter?: string;
-  theme?: typeof ANIMAL_THEME;
+  theme?: ThemeId;
   entries: LeaderboardEntry[];
 };
 

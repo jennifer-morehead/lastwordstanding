@@ -1,5 +1,5 @@
 import { navigateTo, context, requestExpandedMode } from "@devvit/web/client";
-import { THEME_BONUS, THEME_NAME } from "../../shared/theme";
+import { THEMES, formatThemeBonus } from "../../shared/theme";
 import { LeaderboardResponse } from "../../shared/types/api";
 
 const docsLink = document.getElementById("docs-link") as HTMLDivElement | null;
@@ -36,7 +36,11 @@ function updatePostChallenge(ruleLetter?: string, theme?: LeaderboardResponse["t
   const stack = document.getElementById("post-rule-stack");
   const postLabel = document.getElementById("post-number-label");
   const ruleLabel = document.getElementById("post-rule-label");
-  if (!stack || !postLabel || !ruleLabel) return;
+  const bonus = document.getElementById("post-theme-bonus");
+  if (!stack || !postLabel || !ruleLabel || !bonus) return;
+
+  bonus.hidden = !theme;
+  bonus.textContent = theme ? formatThemeBonus(theme) : "";
 
   const hasRule =
     typeof ruleLetter === "string" && ruleLetter.trim().length > 0;
@@ -48,9 +52,9 @@ function updatePostChallenge(ruleLetter?: string, theme?: LeaderboardResponse["t
     return;
   }
 
-  postLabel.textContent = theme ? "TODAY’S THEME ·" : "TODAY’S RULE ·";
+  postLabel.textContent = theme ? "TODAY’S THEME" : "TODAY’S RULE";
   ruleLabel.textContent = theme
-    ? `${THEME_NAME} (+${THEME_BONUS})`
+    ? THEMES[theme].name
     : `No words ending in ${ruleLetter?.toUpperCase()}`;
   stack.hidden = false;
 }

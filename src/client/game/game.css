@@ -404,6 +404,13 @@ body {
   font-weight: 600;
 }
 
+.theme-bonus-copy {
+  margin-top: 4px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
 .admin-panel {
   display: none;
   background: #0f172a;
@@ -1206,7 +1213,7 @@ body {
   color: #475569;
 }
 
-.ending-word {
+.run-words {
   font-size: 14px;
   color: #334155;
   margin-bottom: 22px;
@@ -1263,7 +1270,7 @@ body {
   }
 
   .breakdown-row,
-  .ending-word {
+  .run-words {
     font-size: 13px;
   }
 }
@@ -1610,8 +1617,7 @@ body {
   white-space: nowrap;
 }
 
-.theme-progress,
-.theme-result {
+.theme-progress {
   color: #002b80;
   font-size: 13px;
   font-weight: 700;
@@ -1625,8 +1631,9 @@ body {
   background: #eaf0ff;
 }
 
-.theme-result {
-  margin-top: 8px;
+#theme-result {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 #breakdown-theme-row[hidden],

@@ -53,6 +53,7 @@
           <p class="special-rule-text" id="daily-rule-text">
             No words ending in 'S'
           </p>
+          <p class="theme-bonus-copy" id="theme-bonus-copy" hidden></p>
         </div>
 
         <button class="start-game-btn" id="start-game">Tap to Start</button>
@@ -214,11 +215,13 @@
             </div>
           </div>
 
-          <div class="ending-word" id="ending-word-display">
-            Final word: <strong id="ending-word">-</strong>
+          <div class="run-words">
+            <p>Final word: <strong id="ending-word">-</strong></p>
+            <p id="theme-result" hidden>
+              <span id="theme-result-label">Theme words:</span>
+              <strong id="theme-result-words"></strong>
+            </p>
           </div>
-
-          <p class="theme-result" id="theme-result" hidden></p>
 
           <div class="gameover-buttons">
             <button class="btn btn-play-again" id="play-again-btn">
@@ -268,8 +271,8 @@
           <div class="scoring-section" id="theme-scoring" hidden>
             <h3 class="scoring-title">Theme Bonus</h3>
             <p class="scoring-copy">
-              Earn +2 points for your first accepted animal word. Other valid
-              words earn their usual points.
+              Earn +2 points for every accepted word that matches the post’s theme. Other valid
+              words keep the chain going and earn their usual points.
             </p>
           </div>
         </div>

@@ -4,7 +4,7 @@
 
 1. Start a run to get your opening word.
 2. You have **7 seconds** to submit a valid English word that starts with the last letter of the previous word. For example, `FLAME` can lead to `EGG`.
-3. You can’t reuse any word already in the chain. On a post with a banned final letter, your word must end in a different letter. On an Animals post, any valid word can keep the chain going.
+3. You can’t reuse any word already in the chain. On a post with a banned final letter, your word must end in a different letter. On a themed post, any valid word can keep the chain going.
 4. After each valid guess, the computer takes a turn. The timer pauses while it thinks, then you get a fresh 7 seconds to answer.
 
 If a guess is invalid, you can try again while the timer keeps running. The run ends when time runs out or the computer has no valid reply. If you choose to end a run early, its score won’t be saved.
@@ -14,9 +14,9 @@ If a guess is invalid, you can try again while the timer keeps running. The run 
 - **Base points:** Earn 1 point for each word you successfully submit.
 - **Chain bonus:** Earn 1 extra point for a chain of 5–9 player words, or 2 extra points for 10 or more.
 - **Rare word bonus:** Earn 1 extra point when your submission is among the first two recorded uses of that word on the post.
-- **Animals theme bonus:** On themed posts, earn 2 extra points for your first accepted animal word, such as `TIGER`. Animal words follow the same chaining rules as other words.
+- **Theme bonus:** Earn 2 extra points for every accepted word that fits the post’s theme, such as `TIGER` for Animals, `TACO` for Food, or `CLOUD` for Nature. Other valid words keep the chain going.
 
-Each Reddit post has its own challenge and leaderboard. During a run, you can see your personal best for the post, or the top score if you’re playing for the first time and someone else has scored. The live score includes base, chain, and theme points. Rare word points are added at the end.
+New game posts cycle through Animals, Food, and Nature. Each post keeps its own challenge and leaderboard. During a run, you can see your personal best for the post, or the top score if you’re playing for the first time and someone else has scored. The live score includes base, chain, and theme points. Rare word points are added at the end.
 
 You can play as often as you like, and the leaderboard keeps your best score for that post.
 

@@ -18,7 +18,12 @@ import {
   redis,
 } from "@devvit/web/server";
 import { createPost } from "./core/post";
-import { ANIMAL_THEME, THEME_BONUS, findThemeWord } from "../shared/theme";
+import {
+  THEME_BONUS,
+  THEME_ORDER,
+  getThemeWords,
+  type ThemeId,
+} from "../shared/theme";
 import wordList from "../shared/wordlist.json";
 
 const app = express();
@@ -41,7 +46,7 @@ type PostMetadata = {
   postNumber: number;
   ruleLetter: string;
   createdAt: string;
-  theme?: typeof ANIMAL_THEME;
+  theme?: ThemeId;
 };
 
 type AnalyticsTotals = {
@@ -131,11 +136,12 @@ function parsePostMetadata(
       return null;
     }
 
+    const theme = THEME_ORDER.find((id) => id === parsed.theme);
     return {
       postNumber,
       ruleLetter,
       createdAt: createdAt || new Date().toISOString(),
-      ...(parsed.theme === ANIMAL_THEME ? { theme: ANIMAL_THEME } : {}),
+      ...(theme ? { theme } : {}),
     };
   } catch {
     return null;
@@ -289,7 +295,7 @@ async function getNextRuleLetter(
 async function initializePostMetadata(
   postId: string,
   subredditName: string | null | undefined,
-  theme?: typeof ANIMAL_THEME,
+  rotateTheme = false,
 ): Promise<PostMetadata> {
   const postNumberRaw = await redis.incrBy(
     getPostNumberCounterKey(subredditName),
@@ -297,6 +303,14 @@ async function initializePostMetadata(
   );
   const parsedPostNumber = Number(postNumberRaw);
   const ruleLetter = await getNextRuleLetter(subredditName);
+  let theme: ThemeId | undefined;
+  if (rotateTheme) {
+    const sequence = await redis.incrBy(
+      `theme:sequence:${normalizeSubredditName(subredditName)}`,
+      1,
+    );
+    theme = THEME_ORDER[(Number(sequence) - 1) % THEME_ORDER.length];
+  }
 
   const metadata: PostMetadata = {
     postNumber:
@@ -556,7 +570,7 @@ router.post<
 router.post("/internal/on-app-install", async (_req, res): Promise<void> => {
   try {
     const post = await createPost();
-    const metadata = await initializePostMetadata(post.id, context.subredditName, ANIMAL_THEME);
+    const metadata = await initializePostMetadata(post.id, context.subredditName, true);
 
     res.json({
       status: "success",
@@ -574,7 +588,7 @@ router.post("/internal/on-app-install", async (_req, res): Promise<void> => {
 router.post("/internal/menu/post-create", async (_req, res): Promise<void> => {
   try {
     const post = await createPost();
-    await initializePostMetadata(post.id, context.subredditName, ANIMAL_THEME);
+    await initializePostMetadata(post.id, context.subredditName, true);
 
     res.json({
       navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
@@ -787,7 +801,7 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
     await redis.set(playersKey, JSON.stringify(players));
     await redis.set(wordsKey, JSON.stringify(words));
 
-    const themeBonus = findThemeWord(theme, normalizedWords) ? THEME_BONUS : 0;
+    const themeBonus = getThemeWords(theme, normalizedWords).length * THEME_BONUS;
     const totalPoints = basePoints + chainBonus + rareWordBonus + themeBonus;
     const normalizedEndingWord =
       endingWord.trim().toUpperCase() ||
