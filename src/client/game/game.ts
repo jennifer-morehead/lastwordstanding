@@ -1,6 +1,7 @@
 import {
   AnalyticsEventRequest,
   AnalyticsSummaryResponse,
+  DailyRuleResponse,
   EndRunScoreRequest,
   EndRunScoreResponse,
   InitResponse,
@@ -9,6 +10,13 @@ import {
   SubmitScoreResponse,
 } from "../../shared/types/api";
 import computerWordList from "../../shared/computer-wordlist.json";
+import {
+  THEME_BONUS,
+  formatThemeBonus,
+  THEMES,
+  getThemeWords,
+} from "../../shared/theme";
+import startWords from "../../shared/wordlist.json";
 import wordListData from "word-list-json/words.json";
 
 // Build a Set for O(1) lookups - filter to reasonable game words (2-10 letters)
@@ -23,13 +31,13 @@ const validWords = new Set<string>(
 // continue to use the broader dictionary above.
 const computerWords = computerWordList.map((word) => word.toUpperCase());
 
-type DailyRuleResponse = { letter?: string };
-
 const ADMIN_USERNAME = "theotherchupe";
 
 let currentRuleLetter = "S";
 let ruleLoaded = false;
-let cachedWordList: string[] | null = null;
+let activeTheme: DailyRuleResponse["theme"];
+let personalBest: number | undefined;
+let postLead: number | undefined;
 
 function formatUsername(name: string | null | undefined): string {
   const trimmed = (name ?? "").trim();
@@ -53,35 +61,65 @@ function formatRuleText(letter: string): string {
   return `No words ending in '${letter}'`;
 }
 
-function updateRuleText(letter: string) {
-  const el = document.getElementById("daily-rule-text");
-  if (el) el.textContent = formatRuleText(letter);
+function updatePostChallenge() {
+  const heading = document.getElementById("daily-rule-heading");
+  const description = document.getElementById("daily-rule-text");
+  const bonus = document.getElementById("theme-bonus-copy");
+  const scoring = document.getElementById("theme-scoring");
+  const breakdown = document.getElementById("breakdown-theme-row");
+
+  if (heading) heading.textContent = activeTheme ? "TODAY’S THEME" : "TODAY’S RULE";
+  if (description) {
+    description.textContent = activeTheme ? THEMES[activeTheme].name : formatRuleText(currentRuleLetter);
+  }
+  if (bonus) {
+    bonus.hidden = !activeTheme;
+    bonus.textContent = activeTheme
+      ? formatThemeBonus(activeTheme)
+      : "";
+  }
+  if (scoring) scoring.hidden = !activeTheme;
+  if (breakdown) breakdown.hidden = !activeTheme;
 }
 
-async function loadDailyRule(): Promise<string> {
-  if (ruleLoaded) return currentRuleLetter;
-
-  const previousLetter = currentRuleLetter;
+async function loadDailyRule(): Promise<void> {
+  if (ruleLoaded) return;
 
   try {
-    const resp = await fetch("/api/daily-rule");
-    if (resp.ok) {
-      const data = (await resp.json()) as DailyRuleResponse;
-      const letter = (data.letter || "S").toUpperCase();
-      currentRuleLetter = letter;
-    }
+    const response = await fetch("/api/daily-rule");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = (await response.json()) as DailyRuleResponse;
+    activeTheme = data.theme;
+    currentRuleLetter = (data.letter || "S").toUpperCase();
+    ruleLoaded = true;
   } catch (error) {
     console.warn("Failed to load daily rule:", error);
-  } finally {
-    ruleLoaded = true;
-    updateRuleText(currentRuleLetter);
   }
 
-  if (previousLetter !== currentRuleLetter) {
-    cachedWordList = null;
-  }
+  updatePostChallenge();
+}
 
-  return currentRuleLetter;
+function renderScoreTarget() {
+  const target = document.getElementById("score-target");
+  if (!target) return;
+
+  const score = personalBest ?? postLead;
+  target.hidden = currentScreen !== "gameplay" || score === undefined;
+  target.textContent = score === undefined
+    ? ""
+    : `${personalBest === undefined ? "Top score" : "Your best"}: ${score}`;
+}
+
+async function loadPostLead() {
+  try {
+    const response = await fetch("/api/leaderboard?top=1");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = (await response.json()) as LeaderboardResponse;
+    postLead = data.entries[0]?.score;
+    renderScoreTarget();
+  } catch (error) {
+    console.warn("Failed to load top score:", error);
+  }
 }
 
 // ============================================================================
@@ -139,6 +177,7 @@ function showScreen(screen: GameScreen) {
   });
 
   updateSharedHeader(screen);
+  renderScoreTarget();
 
   if (screen === "leaderboard") {
     fetchLeaderboard();
@@ -160,7 +199,6 @@ const KEYBOARD_LAYOUT = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM⌫"];
 
 let timeRemaining = WORD_TIME_LIMIT;
 let timerInterval: NodeJS.Timeout | null = null;
-let wordCount = 0;
 let lastCompletedScore = 0;
 let lastCompletedRunToken = 0;
 let usedWords: Set<string> = new Set(); // Track words to prevent repeats
@@ -273,13 +311,16 @@ function getChainBonus(basePoints: number): number {
   return 0;
 }
 
-function getLocalScoreBreakdown(basePoints: number): ScoreBreakdown {
+function getLocalScoreBreakdown(playerWords: readonly string[]): ScoreBreakdown {
+  const basePoints = playerWords.length;
   const chainBonus = getChainBonus(basePoints);
+  const themeBonus = getThemeWords(activeTheme, playerWords).length * THEME_BONUS;
   return {
     basePoints,
     chainBonus,
     rareWordBonus: 0,
-    totalPoints: basePoints + chainBonus,
+    themeBonus,
+    totalPoints: basePoints + chainBonus + themeBonus,
   };
 }
 
@@ -287,11 +328,13 @@ function updateScoreBreakdownDisplay(breakdown: ScoreBreakdown) {
   const baseEl = document.getElementById("breakdown-base");
   const chainEl = document.getElementById("breakdown-chain");
   const rareEl = document.getElementById("breakdown-rare");
+  const themeEl = document.getElementById("breakdown-theme");
   const totalEl = document.getElementById("breakdown-total");
 
   if (baseEl) baseEl.textContent = `${breakdown.basePoints}`;
   if (chainEl) chainEl.textContent = `+${breakdown.chainBonus}`;
   if (rareEl) rareEl.textContent = `+${breakdown.rareWordBonus}`;
+  if (themeEl) themeEl.textContent = `+${breakdown.themeBonus ?? 0}`;
   if (totalEl) totalEl.textContent = `${breakdown.totalPoints}`;
 }
 
@@ -301,8 +344,37 @@ function updateEndingWordDisplay(word: string) {
     endingWordEl.textContent = word;
   }
 }
+function renderThemeProgress(word?: string) {
+  const progress = document.getElementById("theme-progress");
+  if (!progress) return;
+
+  progress.hidden = !activeTheme;
+  if (!activeTheme) return;
+
+  const [match] = getThemeWords(activeTheme, word ? [word] : []);
+  progress.textContent = match
+    ? `${match} earned +${THEME_BONUS} theme points`
+    : `+${THEME_BONUS} points per ${THEMES[activeTheme].wordLabel}`;
+}
+
+function renderThemeResults(words: readonly string[]) {
+  const result = document.getElementById("theme-result");
+  const label = document.getElementById("theme-result-label");
+  const values = document.getElementById("theme-result-words");
+  if (!result || !label || !values) return;
+
+  const matches = getThemeWords(activeTheme, words);
+  const preview = matches.slice(0, 3);
+  const remaining = matches.length - preview.length;
+
+  result.hidden = matches.length === 0;
+  label.textContent = matches.length === 1 ? "Theme word:" : "Theme words:";
+  values.textContent = preview.join(", ") + (remaining > 0 ? ` +${remaining} more` : "");
+}
+
 function resetGameOverFeedback() {
-  updateScoreBreakdownDisplay(getLocalScoreBreakdown(0));
+  updateScoreBreakdownDisplay(getLocalScoreBreakdown([]));
+  renderThemeResults([]);
   updateEndingWordDisplay("-");
 }
 
@@ -336,7 +408,7 @@ async function finalizeRunScore(
   playerWords: string[],
   endingWord: string,
 ) {
-  let breakdown = getLocalScoreBreakdown(playerWords.length);
+  let breakdown = getLocalScoreBreakdown(playerWords);
   let resolvedEndingWord = endingWord;
 
   try {
@@ -352,6 +424,10 @@ async function finalizeRunScore(
     if (sessionToken === gameSessionToken) {
       updateGameOverMessage(result, breakdown.totalPoints);
     }
+
+    const savedBest = Math.max(result.previousBest ?? 0, breakdown.totalPoints);
+    personalBest = Math.max(personalBest ?? 0, savedBest);
+    renderScoreTarget();
   } catch (err) {
     console.warn("Failed to persist score:", err);
   }
@@ -402,7 +478,7 @@ function validateWord(word: string): { valid: boolean; error: string | null } {
   }
 
   // Check today's special rule: no words ending in 'S'
-  if (upperWord.endsWith(currentRuleLetter)) {
+  if (!activeTheme && upperWord.endsWith(currentRuleLetter)) {
     return {
       valid: false,
       error: `❌ No words ending in '${currentRuleLetter}' (today's rule!)`,
@@ -700,7 +776,7 @@ function pickComputerWord(requiredLetter: string): string | null {
 
   for (const candidate of computerWords) {
     if (!candidate.startsWith(upperLetter)) continue;
-    if (candidate.endsWith(currentRuleLetter)) continue;
+    if (!activeTheme && candidate.endsWith(currentRuleLetter)) continue;
     if (usedWords.has(candidate)) continue;
     candidates.push(candidate);
   }
@@ -787,7 +863,7 @@ function endGame() {
     playerSubmittedWords[playerSubmittedWords.length - 1] ||
     "N/A"
   ).toUpperCase();
-  const optimisticBreakdown = getLocalScoreBreakdown(basePoints);
+  const optimisticBreakdown = getLocalScoreBreakdown(playerSubmittedWords);
   lastCompletedScore = optimisticBreakdown.totalPoints;
   lastCompletedRunToken = sessionToken;
 
@@ -804,6 +880,7 @@ function endGame() {
 
   updateEndingWordDisplay(endingWord);
   updateScoreBreakdownDisplay(optimisticBreakdown);
+  renderThemeResults(playerSubmittedWords);
 
   // Ensure points shown on game over
   updatePointsDisplay(optimisticBreakdown.totalPoints);
@@ -855,9 +932,7 @@ async function submitWord() {
   // During computer turn, this is the required start letter.
   lastWordLastLetter = requiredComputerStart;
 
-  // Increment word count (points)
-  wordCount++;
-  // Update points UI
+  renderThemeProgress(upperWord);
   updatePointsDisplay();
 
   // Add to chain display
@@ -912,27 +987,15 @@ async function submitWord() {
 /**
  * Update points display across all screens
  */
-function updatePointsDisplay(points = wordCount) {
+function updatePointsDisplay(
+  points = getLocalScoreBreakdown(playerSubmittedWords).totalPoints,
+) {
   const pointsElements = document.querySelectorAll(
     "#shared-points, #player-points, #gameplay-points, #gameover-points",
   );
   pointsElements.forEach((el) => {
     el.textContent = points.toString();
   });
-}
-
-async function loadWordList(): Promise<string[]> {
-  if (cachedWordList) return cachedWordList;
-
-  const resp = await fetch("game/wordlist.json");
-  if (!resp.ok) {
-    throw new Error(`Failed to load word list: HTTP ${resp.status}`);
-  }
-  const data = (await resp.json()) as string[];
-  cachedWordList = data
-    .map((word) => word.trim().toUpperCase())
-    .filter((word) => word.length > 0 && !word.endsWith(currentRuleLetter));
-  return cachedWordList;
 }
 
 function pickRandomWord(words: string[]): string {
@@ -1051,7 +1114,6 @@ function abandonCurrentRun() {
   isComputerThinking = false;
   playerTurnStartedAt = null;
   gameSessionToken += 1;
-  wordCount = 0;
   updatePointsDisplay(lastCompletedScore);
   setInputEnabled(false);
   showScreen("home");
@@ -1068,11 +1130,11 @@ async function startGame() {
   stopTimer();
   isGameActive = true;
   isComputerThinking = false;
-  wordCount = 0;
   timeRemaining = WORD_TIME_LIMIT;
   usedWords = new Set();
   lastWordLastLetter = "";
   playerSubmittedWords = [];
+  renderThemeProgress();
   lastAcceptedWord = "";
   playerTurnStartedAt = null;
   playerSubmitDurationsMs = [];
@@ -1095,12 +1157,10 @@ async function startGame() {
     startWord = await fetchStartWord();
   } catch (error) {
     console.warn("Failed to fetch start word, using local list:", error);
-    try {
-      const words = await loadWordList();
-      startWord = pickRandomWord(words);
-    } catch (fallbackError) {
-      console.warn("Using fallback start word:", fallbackError);
-    }
+    const words = startWords
+      .map((word) => word.toUpperCase())
+      .filter((word) => activeTheme || !word.endsWith(currentRuleLetter));
+    startWord = pickRandomWord(words);
   }
 
   usedWords.add(startWord);
@@ -1257,6 +1317,8 @@ async function initializeGame() {
     const data = (await response.json()) as InitResponse;
     if (data.type === "init") {
       await loadDailyRule();
+      personalBest = data.personalBest;
+      if (personalBest === undefined) void loadPostLead();
       isAdminUser = isAdminUsername(data.username);
       setAdminPanelVisibility(isAdminUser);
       if (isAdminUser) {
@@ -1335,9 +1397,16 @@ function updateGameOverMessage(result: SubmitScoreResponse, runScore: number) {
     if (pointsBelowBest === 0) {
       messageElement.textContent = "You matched your personal best.";
     } else {
-      const pointsLabel = pointsBelowBest === 1 ? "point" : "points";
-      messageElement.textContent = `${pointsBelowBest} ${pointsLabel} short of your personal best.`;
+      const pointsToBeatBest = pointsBelowBest + 1;
+      messageElement.textContent = `${pointsToBeatBest} more points would set a new personal best.`;
     }
+    return;
+  }
+
+  if (result.previousBest === null && postLead !== undefined && runScore <= postLead) {
+    const pointsToBeatLead = postLead - runScore + 1;
+    const label = pointsToBeatLead === 1 ? "point" : "points";
+    messageElement.textContent = `${pointsToBeatLead} more ${label} would beat the top score.`;
     return;
   }
 

@@ -23,6 +23,7 @@
       <div class="app-score" aria-label="Current score">
         <span class="app-score-value" id="shared-points">0</span>
         <span class="app-score-label">points</span>
+        <span class="app-score-target" id="score-target" hidden></span>
       </div>
     </header>
 
@@ -48,10 +49,11 @@
 
         <!-- Today's Special Rule -->
         <div class="special-rule-section">
-          <h3 class="special-rule-title">TODAY'S RULE</h3>
+          <h3 class="special-rule-title" id="daily-rule-heading">TODAY'S RULE</h3>
           <p class="special-rule-text" id="daily-rule-text">
             No words ending in 'S'
           </p>
+          <p class="theme-bonus-copy" id="theme-bonus-copy" hidden></p>
         </div>
 
         <button class="start-game-btn" id="start-game">Tap to Start</button>
@@ -134,6 +136,7 @@
         </div>
 
         <div class="gameplay-action">
+          <p class="theme-progress" id="theme-progress" role="status" hidden></p>
           <!-- Current Word Section -->
           <div class="current-word-section">
             <div class="current-word-header">
@@ -206,10 +209,18 @@
               <span class="breakdown-label">Rare word bonus</span>
               <span id="breakdown-rare">+0</span>
             </div>
+            <div class="breakdown-row" id="breakdown-theme-row" hidden>
+              <span class="breakdown-label">Theme bonus</span>
+              <span id="breakdown-theme">+0</span>
+            </div>
           </div>
 
-          <div class="ending-word" id="ending-word-display">
-            Final word: <strong id="ending-word">-</strong>
+          <div class="run-words">
+            <p>Final word: <strong id="ending-word">-</strong></p>
+            <p id="theme-result" hidden>
+              <span id="theme-result-label">Theme words:</span>
+              <strong id="theme-result-words"></strong>
+            </p>
           </div>
 
           <div class="gameover-buttons">
@@ -257,11 +268,11 @@
             </p>
           </div>
 
-          <div class="scoring-section">
-            <h3 class="scoring-title">Total Score</h3>
+          <div class="scoring-section" id="theme-scoring" hidden>
+            <h3 class="scoring-title">Theme Bonus</h3>
             <p class="scoring-copy">
-              Your leaderboard score is base points + chain bonus + rare word
-              bonuses.
+              Earn +2 points for every accepted word that matches the post’s theme. Other valid
+              words keep the chain going and earn their usual points.
             </p>
           </div>
         </div>

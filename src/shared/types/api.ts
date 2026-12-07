@@ -1,8 +1,13 @@
+import type { ThemeId } from "../theme";
+
+export type DailyRuleResponse = { letter?: string; theme?: ThemeId };
+
 export type InitResponse = {
   type: "init";
   postId: string;
   count: number;
   username: string;
+  personalBest?: number;
 };
 
 export type LeaderboardEntry = {
@@ -14,6 +19,7 @@ export type LeaderboardResponse = {
   postId: string;
   postNumber?: number;
   ruleLetter?: string;
+  theme?: ThemeId;
   entries: LeaderboardEntry[];
 };
 
@@ -68,6 +74,7 @@ export type ScoreBreakdown = {
   basePoints: number;
   chainBonus: number;
   rareWordBonus: number;
+  themeBonus?: number;
   totalPoints: number;
 };
 

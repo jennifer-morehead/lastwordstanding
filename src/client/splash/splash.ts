@@ -1,4 +1,5 @@
 import { navigateTo, context, requestExpandedMode } from "@devvit/web/client";
+import { THEMES, formatThemeBonus } from "../../shared/theme";
 import { LeaderboardResponse } from "../../shared/types/api";
 
 const docsLink = document.getElementById("docs-link") as HTMLDivElement | null;
@@ -31,26 +32,30 @@ discordLink?.addEventListener("click", () => {
 
 const titleElement = document.getElementById("title") as HTMLHeadingElement;
 
-function updatePostNumberLabel(_postNumber?: number, ruleLetter?: string) {
+function updatePostChallenge(ruleLetter?: string, theme?: LeaderboardResponse["theme"]) {
   const stack = document.getElementById("post-rule-stack");
   const postLabel = document.getElementById("post-number-label");
   const ruleLabel = document.getElementById("post-rule-label");
-  if (!stack || !postLabel || !ruleLabel) return;
+  const bonus = document.getElementById("post-theme-bonus");
+  if (!stack || !postLabel || !ruleLabel || !bonus) return;
+
+  bonus.hidden = !theme;
+  bonus.textContent = theme ? formatThemeBonus(theme) : "";
 
   const hasRule =
     typeof ruleLetter === "string" && ruleLetter.trim().length > 0;
 
-  if (!hasRule) {
+  if (!hasRule && !theme) {
     postLabel.textContent = "";
     ruleLabel.textContent = "";
     stack.hidden = true;
     return;
   }
 
-  postLabel.textContent = "TODAY’S RULE ·";
-  ruleLabel.textContent = hasRule
-    ? `No words ending in ${ruleLetter.toUpperCase()}`
-    : "";
+  postLabel.textContent = theme ? "TODAY’S THEME" : "TODAY’S RULE";
+  ruleLabel.textContent = theme
+    ? THEMES[theme].name
+    : `No words ending in ${ruleLetter?.toUpperCase()}`;
   stack.hidden = false;
 }
 
@@ -79,11 +84,11 @@ async function fetchTopPlayers(top = 3) {
     const resp = await fetch(`/api/leaderboard?top=${top}`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = (await resp.json()) as LeaderboardResponse;
-    updatePostNumberLabel(data.postNumber, data.ruleLetter);
+    updatePostChallenge(data.ruleLetter, data.theme);
     renderTopPlayers((data.entries || []).slice(0, 3));
   } catch (err) {
     const container = document.getElementById("top-players");
-    updatePostNumberLabel();
+    updatePostChallenge();
     if (container) {
       container.className = "top-players-list is-error";
       container.innerHTML = `<div class="top-player-placeholder">Leaderboard unavailable</div>`;

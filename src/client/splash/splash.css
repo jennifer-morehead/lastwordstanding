@@ -140,12 +140,20 @@ body {
 }
 
 .post-rule-stack {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.post-rule-stack[hidden] {
+  display: none;
+}
+
+.post-theme-bonus {
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .top-players-preview {
@@ -395,9 +403,8 @@ body {
 .post-rule-label {
   text-align: center;
   color: white;
-  font-size: 14px;
-  font-weight: 600;
-  font-style: normal;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -421,4 +428,15 @@ body {
 
 .divider {
   color: rgba(0, 0, 0, 0.1);
+}
+
+@media (max-height: 420px) {
+  .splash-logo {
+    width: min(180px, calc(100vw - 112px));
+  }
+
+  .splash-body {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
 }
