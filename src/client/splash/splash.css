@@ -150,6 +150,11 @@ body {
   display: none;
 }
 
+.post-rule-stack.is-bonus .post-rule-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .post-theme-bonus {
   color: #fff;
   font-size: 12px;

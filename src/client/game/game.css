@@ -1617,18 +1617,69 @@ body {
   white-space: nowrap;
 }
 
-.theme-progress {
-  color: #002b80;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
+/* Fixed-height score feedback sits outside the word and input panel. */
+.score-feedback {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.2;
+  pointer-events: none;
+  transform-origin: center;
 }
 
-.theme-progress {
-  margin-bottom: 8px;
-  padding: 6px 10px;
+.score-feedback.is-earned {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-feedback.is-earned span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
   border-radius: 8px;
-  background: #eaf0ff;
+  white-space: nowrap;
+}
+
+.score-base-reward {
+  background: #0052ff;
+  color: #ffffff;
+}
+
+.score-category-reward {
+  color: #7c2d12;
+  background: #ffdfb7;
+  box-shadow: inset 0 0 0 1px #fb923c;
+}
+
+.score-chain-reward {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.special-rule-section.is-bonus {
+  padding: 4px;
+}
+
+.special-rule-section.is-bonus .special-rule-text {
+  font-size: 16px;
+  color: #475569;
+}
+
+.special-rule-section.is-bonus .special-rule-title {
+  font-size: 11px;
+}
+
+.app-score-value {
+  display: inline-block;
+  transform-origin: right center;
 }
 
 #theme-result {

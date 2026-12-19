@@ -49,6 +49,14 @@ export type AnalyticsSummaryResponse = {
   repeatPlayers: number;
   averageWordsPerPlayer: number;
   averageSubmitTimeMs: number;
+  averageWordsPerRun: number | null;
+  replayRate: number | null;
+  measuredRuns: number;
+  firstTurnTimeouts: number | null;
+  invalidSubmissions: number | null;
+  measuredCategoryRuns: number;
+  categoryBonusRate: number | null;
+  averageCategoryBonusesPerRun: number | null;
   mostCommonWords: AnalyticsWordStat[];
 };
 
@@ -64,10 +72,16 @@ export type DecrementResponse = {
   count: number;
 };
 
+export type RunMetrics = {
+  endReason: "timeout" | "computer_stuck";
+  invalidSubmissions: number;
+};
+
 export type EndRunScoreRequest = {
   playerWords: string[];
   endingWord: string;
   submitDurationsMs?: number[];
+  runMetrics?: RunMetrics;
 };
 
 export type ScoreBreakdown = {
