@@ -21,3 +21,29 @@ New game posts cycle through Animals, Food, Nature, Sports, Music, and Everyday 
 You can play as often as you like, and the leaderboard keeps your best score for that post.
 
 💡 Inspired by the classic Japanese word game Shiritori.
+
+## Development and release workflow
+
+Every version submitted to Reddit must correspond to committed code on GitHub `main`.
+
+1. Agree on the feature, objective, and validation criteria.
+2. Fetch the latest GitHub `main` and create a dedicated branch from it.
+3. Implement the change on that branch. Run `npm run type-check`, `npm run build`, and relevant gameplay checks.
+4. Run `npm run dev` and validate on [r/lastwordstanding_dev](https://www.reddit.com/r/lastwordstanding_dev/?playtest=lastwordstanding). Confirm the playtest URL shown by Devvit and test the affected gameplay on mobile and desktop.
+5. Confirm with the project owner that the iteration is ready to release.
+6. Commit the tested changes and push the branch to GitHub.
+7. Open a pull request targeting `main`, review the changes, and merge the pull request.
+8. Switch to `main`, pull the merged changes, and verify that the working tree is clean and HEAD matches `origin/main`. Confirm the intended Reddit account with `npx devvit whoami`. Build from that commit and run `npm run launch` to submit the release for review.
+9. After Reddit approval, update the app on [r/lastwordstanding](https://www.reddit.com/r/lastwordstanding/) and verify a new gameplay post. Track review status in [App Versions](https://developers.reddit.com/apps/lastwordstanding/app-versions).
+
+### Branch naming
+
+Use lowercase, descriptive, hyphenated names with a prefix that describes the work.
+
+| Prefix | Purpose | Example |
+| --- | --- | --- |
+| `feature/` | New gameplay, UI, or analytics functionality | `feature/optional-bonus-feedback` |
+| `fix/` | Bug fixes | `fix/mobile-keyboard` |
+| `chore/` | Maintenance, dependencies, or documentation | `chore/release-workflow` |
+
+Keep each branch focused on one update. The GitHub pull request is the release integration point. `npm run deploy` builds and uploads a version to Reddit. `npm run launch` also submits for review. Use the workflow for all future gameplay releases.
