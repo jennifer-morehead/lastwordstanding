@@ -9,6 +9,7 @@ import {
   EndRunScoreRequest,
   EndRunScoreResponse,
   LeaderboardResponse,
+  RunMetrics,
 } from "../shared/types/api";
 import {
   createServer,
@@ -92,6 +93,42 @@ function getAnalyticsPlayersKey(postId: string): string {
 
 function getAnalyticsWordsKey(postId: string): string {
   return `analytics:words:${postId}`;
+}
+
+// Separate counters keep older posts and older clients out of new denominators.
+function getRunMetricsKey(postId: string): string {
+  return `analytics:run-metrics:v2:${postId}`;
+}
+
+async function recordRunMetrics(
+  postId: string,
+  metrics: RunMetrics | undefined,
+  basePoints: number,
+  categoryMatches: number,
+  hasCategory: boolean,
+) {
+  if (!metrics ||
+      (metrics.endReason !== "timeout" && metrics.endReason !== "computer_stuck") ||
+      !Number.isSafeInteger(metrics.invalidSubmissions) ||
+      metrics.invalidSubmissions < 0) return;
+
+  const key = getRunMetricsKey(postId);
+  const counters = {
+    measuredRuns: 1,
+    firstTurnTimeouts: Number(metrics.endReason === "timeout" && basePoints === 0),
+    invalidSubmissions: metrics.invalidSubmissions,
+    measuredCategoryRuns: Number(hasCategory),
+    runsWithCategoryBonus: Number(hasCategory && categoryMatches > 0),
+    categoryBonusCount: categoryMatches,
+  };
+
+  try {
+    await Promise.all(Object.entries(counters).map(([field, increment]) =>
+      increment > 0 ? redis.hIncrBy(key, field, increment) : Promise.resolve(),
+    ));
+  } catch (error) {
+    console.warn("Failed to record run metrics:", error);
+  }
 }
 
 function normalizeSubredditName(
@@ -457,17 +494,21 @@ router.get("/api/analytics/summary", async (_req, res): Promise<void> => {
   try {
     await getOrCreatePostMetadata(postId);
 
-    const [totals, players, words] = await Promise.all([
+    const [totals, players, words, runMetrics] = await Promise.all([
       readJsonValue<AnalyticsTotals>(
         getAnalyticsTotalsKey(postId),
         createDefaultAnalyticsTotals(),
       ),
       readJsonValue<AnalyticsPlayers>(getAnalyticsPlayersKey(postId), {}),
       readJsonValue<AnalyticsWords>(getAnalyticsWordsKey(postId), {}),
+      redis.hGetAll(getRunMetricsKey(postId)),
     ]);
 
     const playerStats = Object.values(players);
     const uniquePlayers = playerStats.length;
+    const playersWhoStarted = playerStats.filter((player) => player.playCount > 0).length;
+    const measuredRuns = Number(runMetrics.measuredRuns ?? 0);
+    const measuredCategoryRuns = Number(runMetrics.measuredCategoryRuns ?? 0);
     const repeatPlayers = playerStats.filter(
       (player) => player.playCount > 1,
     ).length;
@@ -490,6 +531,16 @@ router.get("/api/analytics/summary", async (_req, res): Promise<void> => {
       repeatPlayers,
       averageWordsPerPlayer,
       averageSubmitTimeMs,
+      averageWordsPerRun: totals.completedRuns > 0 ? totals.totalWords / totals.completedRuns : null,
+      replayRate: playersWhoStarted > 0 ? repeatPlayers / playersWhoStarted : null,
+      measuredRuns,
+      firstTurnTimeouts: measuredRuns > 0 ? Number(runMetrics.firstTurnTimeouts ?? 0) : null,
+      invalidSubmissions: measuredRuns > 0 ? Number(runMetrics.invalidSubmissions ?? 0) : null,
+      measuredCategoryRuns,
+      categoryBonusRate: measuredCategoryRuns > 0
+        ? Number(runMetrics.runsWithCategoryBonus ?? 0) / measuredCategoryRuns : null,
+      averageCategoryBonusesPerRun: measuredCategoryRuns > 0
+        ? Number(runMetrics.categoryBonusCount ?? 0) / measuredCategoryRuns : null,
       mostCommonWords,
     };
 
@@ -736,7 +787,7 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
     const { theme } = await getOrCreatePostMetadata(postId);
 
     const username = (await reddit.getCurrentUsername()) ?? "anonymous";
-    const { playerWords, endingWord, submitDurationsMs } =
+    const { playerWords, endingWord, submitDurationsMs, runMetrics } =
       req.body as EndRunScoreRequest;
 
     if (!Array.isArray(playerWords) || typeof endingWord !== "string") {
@@ -801,7 +852,9 @@ router.post("/api/end-run-score", async (req, res): Promise<void> => {
     await redis.set(playersKey, JSON.stringify(players));
     await redis.set(wordsKey, JSON.stringify(words));
 
-    const themeBonus = getThemeWords(theme, normalizedWords).length * THEME_BONUS;
+    const categoryMatches = getThemeWords(theme, normalizedWords).length;
+    const themeBonus = categoryMatches * THEME_BONUS;
+    await recordRunMetrics(postId, runMetrics, basePoints, categoryMatches, Boolean(theme));
     const totalPoints = basePoints + chainBonus + rareWordBonus + themeBonus;
     const normalizedEndingWord =
       endingWord.trim().toUpperCase() ||

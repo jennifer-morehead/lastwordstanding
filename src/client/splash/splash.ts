@@ -1,5 +1,5 @@
 import { navigateTo, context, requestExpandedMode } from "@devvit/web/client";
-import { THEMES, formatThemeBonus } from "../../shared/theme";
+import { formatThemeBonus } from "../../shared/theme";
 import { LeaderboardResponse } from "../../shared/types/api";
 
 const docsLink = document.getElementById("docs-link") as HTMLDivElement | null;
@@ -40,7 +40,7 @@ function updatePostChallenge(ruleLetter?: string, theme?: LeaderboardResponse["t
   if (!stack || !postLabel || !ruleLabel || !bonus) return;
 
   bonus.hidden = !theme;
-  bonus.textContent = theme ? formatThemeBonus(theme) : "";
+  bonus.textContent = theme ? "Any valid word counts." : "";
 
   const hasRule =
     typeof ruleLetter === "string" && ruleLetter.trim().length > 0;
@@ -52,10 +52,11 @@ function updatePostChallenge(ruleLetter?: string, theme?: LeaderboardResponse["t
     return;
   }
 
-  postLabel.textContent = theme ? "TODAY’S THEME" : "TODAY’S RULE";
+  postLabel.textContent = theme ? "BONUS POINTS" : "TODAY’S RULE";
   ruleLabel.textContent = theme
-    ? THEMES[theme].name
+    ? formatThemeBonus(theme)
     : `No words ending in ${ruleLetter?.toUpperCase()}`;
+  stack.classList.toggle("is-bonus", Boolean(theme));
   stack.hidden = false;
 }
 

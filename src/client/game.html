@@ -47,8 +47,15 @@
           </div>
         </div>
 
-        <!-- Today's Special Rule -->
-        <div class="special-rule-section">
+        <div class="home-constraints">
+          <ul class="rules-list" aria-label="Additional rules">
+            <li>No repeats</li>
+            <li>7 seconds to answer</li>
+          </ul>
+        </div>
+
+        <!-- Post challenge -->
+        <div class="special-rule-section" id="post-challenge">
           <h3 class="special-rule-title" id="daily-rule-heading">TODAY'S RULE</h3>
           <p class="special-rule-text" id="daily-rule-text">
             No words ending in 'S'
@@ -57,13 +64,6 @@
         </div>
 
         <button class="start-game-btn" id="start-game">Tap to Start</button>
-
-        <div class="home-constraints">
-          <ul class="rules-list" aria-label="Additional rules">
-            <li>No repeats</li>
-            <li>7 seconds to answer</li>
-          </ul>
-        </div>
 
         <nav class="home-secondary-actions" aria-label="Game information">
           <button class="home-leaderboard-btn" id="leaderboard-btn">
@@ -103,9 +103,41 @@
                 <span class="admin-metric-label">Avg words / player</span>
                 <span class="admin-metric-value" id="analytics-average-words">0.0</span>
               </div>
-              <div class="admin-metric-card admin-metric-card-wide">
+              <div class="admin-metric-card">
                 <span class="admin-metric-label">Avg submit time</span>
                 <span class="admin-metric-value" id="analytics-average-submit">0.0s</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Avg words / run</span>
+                <span class="admin-metric-value" id="analytics-average-words-run">—</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Replay rate</span>
+                <span class="admin-metric-value" id="analytics-replay-rate">—</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Measured runs</span>
+                <span class="admin-metric-value" id="analytics-measured-runs">0</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">First-turn timeouts</span>
+                <span class="admin-metric-value" id="analytics-first-timeouts">—</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Invalid submissions</span>
+                <span class="admin-metric-value" id="analytics-invalid-submissions">—</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Measured category runs</span>
+                <span class="admin-metric-value" id="analytics-category-runs">0</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Runs with category bonus</span>
+                <span class="admin-metric-value" id="analytics-category-rate">—</span>
+              </div>
+              <div class="admin-metric-card">
+                <span class="admin-metric-label">Avg bonus words / category run</span>
+                <span class="admin-metric-value" id="analytics-average-category">—</span>
               </div>
             </div>
             <div class="admin-word-section">
@@ -135,8 +167,8 @@
           </div>
         </div>
 
+        <p class="score-feedback" id="score-feedback" role="status" aria-atomic="true"></p>
         <div class="gameplay-action">
-          <p class="theme-progress" id="theme-progress" role="status" hidden></p>
           <!-- Current Word Section -->
           <div class="current-word-section">
             <div class="current-word-header">
@@ -210,7 +242,7 @@
               <span id="breakdown-rare">+0</span>
             </div>
             <div class="breakdown-row" id="breakdown-theme-row" hidden>
-              <span class="breakdown-label">Theme bonus</span>
+              <span class="breakdown-label">Category bonus</span>
               <span id="breakdown-theme">+0</span>
             </div>
           </div>
@@ -218,7 +250,7 @@
           <div class="run-words">
             <p>Final word: <strong id="ending-word">-</strong></p>
             <p id="theme-result" hidden>
-              <span id="theme-result-label">Theme words:</span>
+              <span id="theme-result-label">Bonus words:</span>
               <strong id="theme-result-words"></strong>
             </p>
           </div>
@@ -247,7 +279,7 @@
         <div class="scoring-card">
           <div class="scoring-section scoring-total">
             <h3 class="scoring-title">Base Points</h3>
-            <p class="scoring-copy">+1 point for every word you submit.</p>
+            <p class="scoring-copy">+1 point for every valid word you submit.</p>
           </div>
 
           <div class="scoring-section">
@@ -263,17 +295,14 @@
           <div class="scoring-section">
             <h3 class="scoring-title">Rare Word Bonus</h3>
             <p class="scoring-copy">
-              +1 point for each word you submit that has been used fewer than 3
-              times today across all players.
+              +1 point for each of the first two uses of a word on this post.
+              Rare word points are calculated at the end of your run.
             </p>
           </div>
 
           <div class="scoring-section" id="theme-scoring" hidden>
-            <h3 class="scoring-title">Theme Bonus</h3>
-            <p class="scoring-copy">
-              Earn +2 points for every accepted word that matches the post’s theme. Other valid
-              words keep the chain going and earn their usual points.
-            </p>
+            <h3 class="scoring-title">Category Bonus</h3>
+            <p class="scoring-copy" id="category-scoring-copy"></p>
           </div>
         </div>
 

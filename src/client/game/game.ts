@@ -6,6 +6,7 @@ import {
   EndRunScoreResponse,
   InitResponse,
   LeaderboardResponse,
+  RunMetrics,
   ScoreBreakdown,
   SubmitScoreResponse,
 } from "../../shared/types/api";
@@ -65,20 +66,25 @@ function updatePostChallenge() {
   const heading = document.getElementById("daily-rule-heading");
   const description = document.getElementById("daily-rule-text");
   const bonus = document.getElementById("theme-bonus-copy");
+  const categoryScoringCopy = document.getElementById("category-scoring-copy");
+  document.getElementById("post-challenge")?.classList.toggle("is-bonus", Boolean(activeTheme));
   const scoring = document.getElementById("theme-scoring");
   const breakdown = document.getElementById("breakdown-theme-row");
 
-  if (heading) heading.textContent = activeTheme ? "TODAY’S THEME" : "TODAY’S RULE";
+  if (heading) heading.textContent = activeTheme ? "BONUS POINTS" : "TODAY’S RULE";
   if (description) {
-    description.textContent = activeTheme ? THEMES[activeTheme].name : formatRuleText(currentRuleLetter);
+    description.textContent = activeTheme ? formatThemeBonus(activeTheme) : formatRuleText(currentRuleLetter);
   }
   if (bonus) {
     bonus.hidden = !activeTheme;
-    bonus.textContent = activeTheme
-      ? formatThemeBonus(activeTheme)
-      : "";
+    bonus.textContent = activeTheme ? "Any valid word counts." : "";
   }
   if (scoring) scoring.hidden = !activeTheme;
+  if (categoryScoringCopy) {
+    categoryScoringCopy.textContent = activeTheme
+      ? `${formatThemeBonus(activeTheme)}. Any valid word counts.`
+      : "";
+  }
   if (breakdown) breakdown.hidden = !activeTheme;
 }
 
@@ -161,6 +167,7 @@ function updateSharedHeader(screen: GameScreen) {
  * Show a specific screen and hide all others
  */
 function showScreen(screen: GameScreen) {
+  if (screen !== "gameplay") clearScoreFeedback();
   currentScreen = screen;
   const screens = [
     "home-screen",
@@ -212,6 +219,7 @@ let playerSubmittedWords: string[] = [];
 let lastAcceptedWord = "";
 let playerTurnStartedAt: number | null = null;
 let playerSubmitDurationsMs: number[] = [];
+let invalidSubmissions = 0;
 let isAdminUser = false;
 
 function setAdminPanelVisibility(visible: boolean) {
@@ -240,6 +248,25 @@ function renderAnalyticsSummary(summary: AnalyticsSummaryResponse) {
   const averageWords = document.getElementById("analytics-average-words");
   const averageSubmit = document.getElementById("analytics-average-submit");
   const topWords = document.getElementById("analytics-top-words");
+  const setMetric = (id: string, value: string) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  };
+  const decimal = (n: number | null) => n == null ? "—" : n.toFixed(1);
+  const percent = (n: number | null) => n == null ? "—" : `${(n * 100).toFixed(1)}%`;
+
+  setMetric("analytics-average-words-run", decimal(summary.averageWordsPerRun));
+  setMetric("analytics-replay-rate", percent(summary.replayRate));
+  setMetric("analytics-measured-runs", String(summary.measuredRuns ?? 0));
+  setMetric("analytics-first-timeouts", summary.firstTurnTimeouts == null
+    ? "—"
+    : `${summary.firstTurnTimeouts} (${percent(summary.firstTurnTimeouts / summary.measuredRuns)})`);
+  setMetric("analytics-invalid-submissions", summary.invalidSubmissions == null
+    ? "—"
+    : String(summary.invalidSubmissions));
+  setMetric("analytics-category-rate", percent(summary.categoryBonusRate));
+  setMetric("analytics-average-category", decimal(summary.averageCategoryBonusesPerRun));
+  setMetric("analytics-category-runs", String(summary.measuredCategoryRuns ?? 0));
 
   if (gameOpens) gameOpens.textContent = `${summary.gameOpens}`;
   if (playClicks) playClicks.textContent = `${summary.playClicks}`;
@@ -344,17 +371,82 @@ function updateEndingWordDisplay(word: string) {
     endingWordEl.textContent = word;
   }
 }
-function renderThemeProgress(word?: string) {
-  const progress = document.getElementById("theme-progress");
-  if (!progress) return;
+// One short feedback slot per accepted word, with no animation queue.
+let scoreFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
+let scoreAnimations: Animation[] = [];
 
-  progress.hidden = !activeTheme;
-  if (!activeTheme) return;
+function cancelScoreAnimations() {
+  scoreAnimations.forEach((animation) => animation.cancel());
+  scoreAnimations = [];
+}
 
-  const [match] = getThemeWords(activeTheme, word ? [word] : []);
-  progress.textContent = match
-    ? `${match} earned +${THEME_BONUS} theme points`
-    : `+${THEME_BONUS} points per ${THEMES[activeTheme].wordLabel}`;
+function animateScore(element: HTMLElement | null, frames: Keyframe[], duration: number) {
+  if (!element?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  scoreAnimations.push(element.animate(frames, { duration, easing: "ease-out" }));
+}
+
+function clearScoreFeedback() {
+  clearTimeout(scoreFeedbackTimer);
+  scoreFeedbackTimer = undefined;
+  cancelScoreAnimations();
+  const feedback = document.getElementById("score-feedback");
+  if (feedback) {
+    feedback.textContent = activeTheme ? `Bonus: ${formatThemeBonus(activeTheme)}` : "";
+    feedback.classList.remove("is-earned");
+  }
+}
+
+function showWordScore(before: ScoreBreakdown, after: ScoreBreakdown) {
+  clearScoreFeedback();
+  const feedback = document.getElementById("score-feedback");
+  const points = document.getElementById("shared-points");
+  const categoryDelta = (after.themeBonus ?? 0) - (before.themeBonus ?? 0);
+  const chainDelta = after.chainBonus - before.chainBonus;
+
+  if (feedback) {
+    const rewards = [{ text: `+${after.basePoints - before.basePoints}`, className: "score-base-reward" }];
+    if (categoryDelta > 0 && activeTheme) {
+      const category = activeTheme === "animals" ? "Animal" : THEMES[activeTheme].name;
+      rewards.push({ text: `${category} +${categoryDelta}`, className: "score-category-reward" });
+    }
+    if (chainDelta > 0) {
+      rewards.push({ text: `Chain +${chainDelta}`, className: "score-chain-reward" });
+    }
+    const parts = rewards.map(({ text, className }) => {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      return span;
+    });
+    feedback.replaceChildren(...parts);
+    feedback.classList.add("is-earned");
+    animateScore(feedback, [
+      { opacity: 0.7, transform: "scale(0.7) translateY(3px)", offset: 0 },
+      { opacity: 1, transform: "scale(1.16)", offset: 0.48 },
+      { opacity: 1, transform: "scale(1)", offset: 1 },
+    ], 300);
+  }
+
+  animateScore(points, [
+    { transform: "scale(1)" },
+    { transform: "scale(1.22)" },
+    { transform: "scale(1)" },
+  ], 340);
+  scoreFeedbackTimer = setTimeout(clearScoreFeedback, 900);
+}
+
+function showRareScore(bonus: number) {
+  if (bonus <= 0) return;
+  cancelScoreAnimations();
+  animateScore(document.getElementById("breakdown-total"), [
+    { transform: "scale(1)" },
+    { transform: "scale(1.08)" },
+    { transform: "scale(1)" },
+  ], 340);
+  animateScore(document.getElementById("breakdown-rare")?.parentElement ?? null, [
+    { backgroundColor: "#fff1d6" },
+    { backgroundColor: "transparent" },
+  ], 650);
 }
 
 function renderThemeResults(words: readonly string[]) {
@@ -368,7 +460,7 @@ function renderThemeResults(words: readonly string[]) {
   const remaining = matches.length - preview.length;
 
   result.hidden = matches.length === 0;
-  label.textContent = matches.length === 1 ? "Theme word:" : "Theme words:";
+  label.textContent = matches.length === 1 ? "Bonus word:" : "Bonus words:";
   values.textContent = preview.join(", ") + (remaining > 0 ? ` +${remaining} more` : "");
 }
 
@@ -381,11 +473,14 @@ function resetGameOverFeedback() {
 async function fetchEndRunScore(
   playerWords: string[],
   endingWord: string,
+  runMetrics: RunMetrics,
+  submitDurationsMs: number[],
 ): Promise<EndRunScoreResponse> {
   const payload: EndRunScoreRequest = {
     playerWords,
     endingWord,
-    submitDurationsMs: [...playerSubmitDurationsMs],
+    submitDurationsMs,
+    runMetrics,
   };
 
   const response = await fetch("/api/end-run-score", {
@@ -407,14 +502,22 @@ async function finalizeRunScore(
   sessionToken: number,
   playerWords: string[],
   endingWord: string,
+  runMetrics: RunMetrics,
+  submitDurationsMs: number[],
 ) {
   let breakdown = getLocalScoreBreakdown(playerWords);
   let resolvedEndingWord = endingWord;
 
   try {
-    const response = await fetchEndRunScore(playerWords, endingWord);
+    const response = await fetchEndRunScore(playerWords, endingWord, runMetrics, submitDurationsMs);
     breakdown = response.breakdown;
     resolvedEndingWord = response.endingWord || endingWord;
+    if (sessionToken === gameSessionToken) {
+      updateScoreBreakdownDisplay(breakdown);
+      updateEndingWordDisplay(resolvedEndingWord);
+      updatePointsDisplay(breakdown.totalPoints);
+      showRareScore(breakdown.rareWordBonus);
+    }
   } catch (error) {
     console.warn("Falling back to local end-run score:", error);
   }
@@ -811,7 +914,7 @@ function resumeTimer() {
 
     if (timeRemaining <= 0) {
       stopTimer();
-      endGame();
+      endGame("timeout");
     }
   }, 1000);
 }
@@ -848,7 +951,7 @@ function updateTimerDisplay() {
 /**
  * End the game and transition to game over screen
  */
-function endGame() {
+function endGame(endReason: RunMetrics["endReason"]) {
   if (!isGameActive) return;
   isGameActive = false;
   isComputerThinking = false;
@@ -890,7 +993,13 @@ function endGame() {
 
   setInputEnabled(false);
 
-  void finalizeRunScore(sessionToken, [...playerSubmittedWords], endingWord);
+  void finalizeRunScore(
+    sessionToken,
+    [...playerSubmittedWords],
+    endingWord,
+    { endReason, invalidSubmissions },
+    [...playerSubmitDurationsMs],
+  );
 }
 
 /**
@@ -907,6 +1016,7 @@ async function submitWord() {
   // Validate the word (sync checks first)
   const validation = validateWord(word);
   if (!validation.valid) {
+    invalidSubmissions += 1;
     showError(validation.error || "Invalid word");
     return;
   }
@@ -915,9 +1025,12 @@ async function submitWord() {
 
   // Check if it's a real English word
   if (!isInWordList(upperWord)) {
+    invalidSubmissions += 1;
     showError("❌ Not a valid English word");
     return;
   }
+
+  const previousScore = getLocalScoreBreakdown(playerSubmittedWords);
 
   // Add word to used words set
   usedWords.add(upperWord);
@@ -932,8 +1045,9 @@ async function submitWord() {
   // During computer turn, this is the required start letter.
   lastWordLastLetter = requiredComputerStart;
 
-  renderThemeProgress(upperWord);
-  updatePointsDisplay();
+  const nextScore = getLocalScoreBreakdown(playerSubmittedWords);
+  updatePointsDisplay(nextScore.totalPoints);
+  showWordScore(previousScore, nextScore);
 
   // Add to chain display
   appendChainWord(upperWord, "player");
@@ -961,7 +1075,7 @@ async function submitWord() {
   const computerWord = pickComputerWord(requiredComputerStart);
   if (!computerWord) {
     isComputerThinking = false;
-    endGame();
+    endGame("computer_stuck");
     return;
   }
 
@@ -1134,10 +1248,11 @@ async function startGame() {
   usedWords = new Set();
   lastWordLastLetter = "";
   playerSubmittedWords = [];
-  renderThemeProgress();
+  clearScoreFeedback();
   lastAcceptedWord = "";
   playerTurnStartedAt = null;
   playerSubmitDurationsMs = [];
+  invalidSubmissions = 0;
 
   document
     .getElementById("gameplay-screen")
