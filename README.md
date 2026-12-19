@@ -34,7 +34,7 @@ Every version submitted to Reddit must correspond to committed code on GitHub `m
 6. Commit the tested changes and push the branch to GitHub.
 7. Open a pull request targeting `main`, review the changes, and merge the pull request.
 8. Switch to `main`, pull the merged changes, and verify that the working tree is clean and HEAD matches `origin/main`. Confirm the intended Reddit account with `npx devvit whoami`. Build from that commit and run `npm run launch` to submit the release for review.
-9. After Reddit approval, update the app on [r/lastwordstanding](https://www.reddit.com/r/lastwordstanding/) and verify a new gameplay post. Track review status in [App Versions](https://developers.reddit.com/apps/lastwordstanding/app-versions).
+9. In the chat after every Reddit release submission, remind the owner to visit the [Last Word Standing developer portal](https://developers.reddit.com/apps/lastwordstanding) and update the app wherever it is installed once the new version is approved. Track review status in [App Versions](https://developers.reddit.com/apps/lastwordstanding/app-versions). After updating production on [r/lastwordstanding](https://www.reddit.com/r/lastwordstanding/), verify a new gameplay post.
 
 ### Branch naming
 
