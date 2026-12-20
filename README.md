@@ -33,7 +33,7 @@ Every version submitted to Reddit must correspond to committed code on GitHub `m
 5. Confirm with the project owner that the iteration is ready to release.
 6. Commit the tested changes and push the branch to GitHub.
 7. Open a pull request targeting `main`, review the changes, and merge the pull request.
-8. Switch to `main`, pull the merged changes, and verify that the working tree is clean and HEAD matches `origin/main`. Confirm the intended Reddit account with `npx devvit whoami`. Build from that commit and run `npm run launch` to submit the release for review.
+8. Switch to `main`, pull the merged changes, and verify that the working tree is clean and HEAD matches `origin/main`. Confirm the intended Reddit account with `npm run devvit -- whoami`. Build from that commit and run `npm run launch` to submit the release for review.
 9. In the chat after every Reddit release submission, remind the owner to visit the [Last Word Standing developer portal](https://developers.reddit.com/apps/lastwordstanding) and update the app wherever it is installed once the new version is approved. Track review status in [App Versions](https://developers.reddit.com/apps/lastwordstanding/app-versions). After updating production on [r/lastwordstanding](https://www.reddit.com/r/lastwordstanding/), verify a new gameplay post.
 
 ### Branch naming
@@ -46,4 +46,8 @@ Use lowercase, descriptive, hyphenated names with a prefix that describes the wo
 | `fix/` | Bug fixes | `fix/mobile-keyboard` |
 | `chore/` | Maintenance, dependencies, or documentation | `chore/release-workflow` |
 
-Keep each branch focused on one update. The GitHub pull request is the release integration point. `npm run deploy` builds and uploads a version to Reddit. `npm run launch` also submits for review. Use the workflow for all future gameplay releases.
+Keep each branch focused on one update. The GitHub pull request is the release integration point. `npm run deploy` builds and uploads a version to Reddit. `npm run launch` builds, uploads, and submits for review. Use the workflow for all future gameplay releases.
+
+### Devvit release toolchain
+
+The app SDK remains pinned in the root lockfile. The release CLI is isolated in `tools/devvit-cli/` and locked with matching server and shared dependencies. Use `npm run devvit -- <command>` for CLI commands. It installs the locked toolchain on first use. If the toolchain lockfile changes, run `npm run setup:devvit` to reinstall it.
