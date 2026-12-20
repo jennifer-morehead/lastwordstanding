@@ -1,0 +1,10 @@
+{
+  "name": "lastwordstanding-devvit-cli",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "devvit": "0.15.6",
+    "@devvit/server": "0.15.6",
+    "@devvit/shared": "0.15.6"
+  }
+}

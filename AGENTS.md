@@ -1,6 +1,6 @@
 # Last Word Standing
 
-Last Word Standing is a Reddit Devvit Web game inspired by Shiritori. The player and computer alternate words, using the last letter of the previous word as the first letter of the next. This is a vanilla TypeScript, HTML, and CSS client with an Express server and Devvit Redis. The repo pins Devvit Web and CLI at 0.12.14, uses Vite 6 and TypeScript 5.8, and targets Node 22 for the server bundle.
+Last Word Standing is a Reddit Devvit Web game inspired by Shiritori. The player and computer alternate words, using the last letter of the previous word as the first letter of the next. This is a vanilla TypeScript, HTML, and CSS client with an Express server and Devvit Redis. The app SDK is pinned at 0.12.14 and the isolated release CLI at 0.15.6. The app uses Vite 6 and TypeScript 5.8 and targets Node 22 for the server bundle.
 
 ## Where to make changes
 
@@ -35,7 +35,7 @@ Last Word Standing is a Reddit Devvit Web game inspired by Shiritori. The player
 - Install locked dependencies with `npm ci` as needed. Run `npm run type-check` and `npm run build` for local verification. There is no automated test or lint script in `package.json`.
 - Configure the dev subreddit via `.env` using `.env.template`. `npm run dev` watches the client and server builds and runs a retrying Devvit playtest process. The setup notes identify `r/lastwordstanding_dev` and the playtest URL `https://www.reddit.com/r/lastwordstanding_dev/?playtest=lastwordstanding`.
 - For gameplay updates, check the inline splash and expanded game in Reddit Playtest. Exercise mobile and desktop input, valid and invalid words, timeout, replay, exit, and the game-over score against the same post's leaderboard. For post changes, verify a new post gets its own rule and leaderboard while existing posts retain theirs.
-- `npm run deploy` builds and uploads, and `npm run launch` also publishes for review. The production subreddit is `r/lastwordstanding`. Perform uploads, publishing, and production installs as part of the approved release workflow.
+- `npm run deploy` builds and uploads, and `npm run launch` builds, uploads, and publishes for review. Use `npm run devvit -- <command>` for all Devvit commands. The separate `tools/devvit-cli/package-lock.json` pins compatible CLI, server, and shared packages. If the lockfile changes, run `npm run setup:devvit`. Version 0.1.11 failed to dispatch moderator menu actions because an unpinned CLI install bundled two versions of the Devvit server context. The production subreddit is `r/lastwordstanding`. Perform uploads, publishing, and production installs as part of the approved release workflow.
 - Use the source and scripts as the reference for current behavior. Some `.kiro/` guidance and hooks still describe the starter template, and the setup RTF includes historical CLI and version examples.
 
 ## December 2026 scoring-feedback iteration
